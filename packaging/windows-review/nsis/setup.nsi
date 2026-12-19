@@ -166,12 +166,21 @@ Function un.onInit
   Abort
   pinned:
   IfSilent stop
-  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Remove files installed by this review package? Personal settings and other files are not removed." IDYES done
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Remove files installed by this review package? The bridge token, settings and logs are removed too. You will be asked about saved sign-ins." IDYES done
   stop:
   Abort
   done:
 FunctionEnd
 Section "Uninstall"
+  ; P0 UNTESTED: token/settings/logs never survive uninstall.
+  Delete "$LOCALAPPDATA\MuseDesktop\bridge-token.txt"
+  Delete "$LOCALAPPDATA\MuseDesktop\bridge-settings.txt"
+  Delete "$LOCALAPPDATA\MuseDesktop\bridge-log.jsonl"
+  Delete "$LOCALAPPDATA\MuseDesktop\bridge-log.jsonl.1"
+  IfFileExists "$LOCALAPPDATA\MuseDesktop\*.*" 0 noData
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete saved sign-ins and app data in:$\r$\n$LOCALAPPDATA\MuseDesktop$\r$\nSay No if another copy of this app still uses it." IDNO noData
+    RMDir /r "$LOCALAPPDATA\MuseDesktop"
+  noData:
   !insertmacro UndoPayload
   Delete "$7\Uninstall.exe"
   RMDir "$7"
