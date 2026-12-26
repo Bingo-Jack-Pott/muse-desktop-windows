@@ -10,6 +10,8 @@ SetCompressor /SOLID lzma
 !include "WinVer.nsh"
 !include "inputs.nsh"
 Name "Muse Desktop | private x64 review"
+Icon "app.ico"
+UninstallIcon "app.ico"
 OutFile "candidate.exe"
 InstallDir "$LOCALAPPDATA\Muse Desktop Review x64"
 ShowInstDetails nevershow
