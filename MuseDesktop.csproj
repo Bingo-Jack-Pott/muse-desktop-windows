@@ -2,13 +2,13 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RuntimeIdentifier>win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <AssemblyName>Muse</AssemblyName>
     <RootNamespace>MuseDesktop</RootNamespace>
@@ -27,14 +27,6 @@
          with System.IO.Path throughout the WinForms code. -->
     <Using Remove="System.Windows.Shapes" />
     <Using Remove="System.Windows.Navigation" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Windows UI Automation, for driving apps that have no API
-         (Adobe Express PWA, Resolve menus, anything else). -->
-    <Reference Include="UIAutomationClient" />
-    <Reference Include="UIAutomationTypes" />
-    <Reference Include="UIAutomationProvider" />
   </ItemGroup>
 
   <ItemGroup>
