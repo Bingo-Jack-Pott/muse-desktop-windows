@@ -67,3 +67,15 @@ All endpoints are `POST` with a JSON body (except `/health` and `/info`, which a
 
 - Resolve's scripting API (any edition) cannot build primary grades/curves/qualifiers, trim or move clips already on a timeline, or add speed ramps. The workflow that works: your Muse assembles timelines and applies looks; grades spread via the **hero-grade pattern** (a human grades one clip; the script copies it).
 - The bridge can only act while the app is running and unpaused — by design.
+
+## P0 security changes (2026-12-19) — UNBUILT / UNTESTED
+
+This section overrides older statements above where they conflict. Nothing here has been compiled or tested; do not distribute on the strength of this text.
+
+- **Loopback only:** the bridge binds `127.0.0.1:8765`. It is not reachable from the LAN, tailnet, or internet directly. The only route is a tunnel the owner set up (e.g. SSH over Tailscale, calling `http://127.0.0.1:8765` on the PC). Plain HTTP is still used inside that tunnel; never forward the port any other way.
+- **Off by default:** no listener at all until the owner picks tray → Enable bridge and confirms a warning (default No). The choice persists in `bridge-settings.txt`; tray → Disable bridge turns bridge and exec off and persists that.
+- **Command execution off by default:** `/exec/run`, `/exec/powershell`, `/express/eval`, `/resolve/python`, `/resolve/queue-script` return 403 until the owner separately enables command execution in the tray. File, screen, app-launch, and UI-automation endpoints are still powerful — this is not a read-only mode.
+- **Token:** still a plaintext file in the owner's LocalAppData (DPAPI not yet done — see CHANGES), but tokens under 32 chars are rejected/regenerated, comparison is constant-time, the full token is no longer shown in the UI (Copy button only), tray can rotate it, and the bridge data folder is off-limits to the file API including recursive copy/zip/delete of an ancestor.
+- **Limits/audit:** auth is checked from headers before any body is read; unauthenticated bodies are never read; authenticated body cap 16 MB; 8 concurrent clients; audit log records time, source, path, result, capped at 1 MB with one rotated generation, token redacted.
+- **Uninstall (both review kits, untested):** token/settings/logs removed; owner is asked about deleting saved sign-ins/app data.
+- Unofficial, not Meta. Unsigned. Windows 10 and these changes are untested.

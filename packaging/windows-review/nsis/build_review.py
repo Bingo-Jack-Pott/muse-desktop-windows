@@ -88,6 +88,7 @@ def build(tree, approved, target, fixture=False):
             '!macro ExtractPayload', *extract, '!macroend', '!macro UndoPayload', *undo, '!macroend']
         (wd/'inputs.nsh').write_text('\n'.join(include)+'\n',encoding='ascii')
         shutil.copyfile(BASE/'setup.nsi',wd/'setup.nsi')
+        shutil.copyfile(BASE/'..'/'..'/'..'/'app.ico',wd/'app.ico')
         # Do not import a user's nsisconf or emit payload names to logs.
         flag = '/' if os.name=='nt' else '-'
         result = subprocess.run(['makensis',flag+'NOCONFIG',flag+'WX',flag+'V2','setup.nsi'],

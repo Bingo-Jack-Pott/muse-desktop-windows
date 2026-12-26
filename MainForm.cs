@@ -34,7 +34,7 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "Muse";
+        Text = "Muse (unofficial, not Meta)";
         Width = 1240;
         Height = 820;
         MinimumSize = new Size(480, 360);
@@ -42,7 +42,9 @@ public sealed class MainForm : Form
 
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         BuildNavBar();
-        StartBridge();
+        // P0: bridge is OFF by default. It only starts if the owner
+        // previously opted in (tray -> Enable bridge); see BridgeServer.
+        if (BridgeServer.LoadSettings(_dataDir).Enabled) StartBridge();
         SetupTray();
 
         RestoreSavedBounds();
@@ -318,6 +320,53 @@ public sealed class MainForm : Form
         _expressForm.Activate();
     }
 
+    private void EnableBridgeWithConsent()
+    {
+        var answer = MessageBox.Show(this,
+            "Turn on the Muse Bridge?\n\n" +
+            "This unofficial app (not made by Meta) will listen ONLY on " +
+            "127.0.0.1 (this PC itself), port " + BridgeServer.Port + ". " +
+            "Anyone who has the bridge token AND a way into this PC (for " +
+            "example SSH over your private Tailscale) can read and change " +
+            "files, see the screen, and control apps as you. Command " +
+            "execution stays OFF unless you turn it on separately.\n\n" +
+            "Only say Yes if you set this up on purpose. You can turn it " +
+            "off anytime from the tray icon.",
+            "Enable Muse Bridge?", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (answer != DialogResult.Yes) return;
+        BridgeServer.SaveSettings(_dataDir, enabled: true,
+            exec: BridgeServer.LoadSettings(_dataDir).Exec);
+        if (_bridge is null) StartBridge();
+        UpdateTrayText();
+    }
+
+    private void DisableBridge()
+    {
+        BridgeServer.SaveSettings(_dataDir, enabled: false, exec: false);
+        _bridge?.Dispose();
+        _bridge = null;
+        UpdateTrayText();
+    }
+
+    private void ToggleExec()
+    {
+        if (_bridge is null) return;
+        if (!_bridge.ExecEnabled)
+        {
+            var answer = MessageBox.Show(this,
+                "Allow command execution through the bridge?\n\n" +
+                "This lets a token holder run any program, PowerShell, " +
+                "and scripts in Adobe Express / DaVinci Resolve as you. " +
+                "Leave this OFF unless you need it right now.",
+                "Enable command execution?", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+        }
+        _bridge.SetExecEnabled(!_bridge.ExecEnabled);
+        UpdateTrayText();
+    }
+
     private void SetupTray()
     {
         var menu = new ContextMenuStrip();
@@ -333,6 +382,28 @@ public sealed class MainForm : Form
             UpdateTrayText();
         };
         menu.Items.Add(pauseItem);
+        var enableItem = new ToolStripMenuItem("Enable bridge\u2026");
+        enableItem.Click += (_, _) => { if (_bridge is null) EnableBridgeWithConsent(); else DisableBridge(); };
+        menu.Items.Add(enableItem);
+        var execItem = new ToolStripMenuItem("Enable command execution\u2026");
+        execItem.Click += (_, _) => ToggleExec();
+        menu.Items.Add(execItem);
+        menu.Items.Add("Rotate bridge token", null, (_, _) =>
+        {
+            if (_bridge is null) return;
+            _bridge.RegenerateToken();
+            MessageBox.Show(this, "New bridge token created. The old one no longer works. " +
+                "Copy the new one from Bridge status if you need it.",
+                "Token rotated", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        });
+        menu.Opening += (_, _) =>
+        {
+            enableItem.Text = _bridge is null ? "Enable bridge\u2026" : "Disable bridge";
+            execItem.Enabled = _bridge is not null;
+            execItem.Text = _bridge?.ExecEnabled == true
+                ? "Disable command execution" : "Enable command execution\u2026";
+            pauseItem.Enabled = _bridge is not null;
+        };
         menu.Items.Add("Quit Muse", null, (_, _) => Close());
 
         _tray = new NotifyIcon
@@ -348,40 +419,19 @@ public sealed class MainForm : Form
     private void UpdateTrayText()
     {
         if (_tray is null) return;
-        var state = _bridge is null ? "off"
+        var state = _bridge is null ? "OFF"
             : _bridge.Paused ? "paused"
-            : _bridge.Running ? $"on :{BridgeServer.Port}" : "error";
+            : _bridge.Running ? $"ON 127.0.0.1:{BridgeServer.Port}" + (_bridge.ExecEnabled ? " +exec" : "") : "error";
         _tray.Text = "Muse — bridge " + state;
     }
 
     private void ShowBridgeStatus()
     {
-        var addresses = new List<string> { $"http://127.0.0.1:{BridgeServer.Port}" };
-        if (_bridge is not null)
-        {
-            // Reuse the bridge's own /info data via a fresh server probe is
-            // overkill; read tailnet addresses the same way BridgeServer does.
-        }
-        try
-        {
-            foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-            {
-                foreach (var addr in ni.GetIPProperties().UnicastAddresses)
-                {
-                    if (addr.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) continue;
-                    var b = addr.Address.GetAddressBytes();
-                    if (b[0] == 100 && b[1] >= 64 && b[1] <= 127)
-                    {
-                        addresses.Add($"http://{addr.Address}:{BridgeServer.Port}");
-                    }
-                }
-            }
-        }
-        catch { }
+        var addresses = new List<string> { $"http://127.0.0.1:{BridgeServer.Port}" }; // loopback only (P0)
 
         var form = new Form
         {
-            Text = "Muse Bridge",
+            Text = "Muse Bridge (unofficial, not Meta)",
             Width = 560,
             Height = 430,
             StartPosition = FormStartPosition.CenterParent,
@@ -394,14 +444,15 @@ public sealed class MainForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(14),
             Text =
-                "Bridge: " + (_bridge?.Running == true ? "running" : "NOT running") +
+                "Bridge: " + (_bridge is null ? "OFF (default; tray icon -> Enable bridge)" : _bridge.Running ? "running" : "NOT running") +
                 (_bridge?.Paused == true ? " (paused)" : "") + "\n" +
                 (LastBridgeError is not null ? "Error: " + LastBridgeError + "\n" : "") +
                 (_bridge?.LastError is not null ? "Error: " + _bridge.LastError + "\n" : "") +
-                "\nAddresses (give Muse the Tailscale one):\n" +
+                "\nUnofficial app, not made or endorsed by Meta." +
+                "\nCommand execution: " + (_bridge?.ExecEnabled == true ? "ON" : "off") +
+                "\nAddress (this PC only; reach it by SSH/Tailscale tunnel):\n" +
                 string.Join("\n", addresses) +
-                "\n\nToken (keep private — it unlocks this PC's bridge):\n" +
-                (_bridge?.Token ?? "(no bridge)") +
+                "\n\nToken: hidden (use Copy token; never screenshot it)" +
                 "\nToken fingerprint (safe to share): " +
                 (_bridge?.ExpectedTokenFingerprint ?? "-") +
                 "\n\nLast rejected call: " +
@@ -415,7 +466,7 @@ public sealed class MainForm : Form
                 "\nReasons: no_token = no credential arrived; surrogate_received = " +
                 "Muse's placeholder was not swapped for the real token on the way; " +
                 "token_mismatch = a different token arrived." +
-                "\n\nYour Muse reaches the bridge over your private Tailscale network.\n" +
+                "\n\nThe bridge listens on 127.0.0.1 only. Your Muse must tunnel in (SSH over Tailscale).\n" +
                 "Log: " + Path.Combine(_dataDir, "bridge-log.jsonl"),
         };
         var copyToken = new Button { Text = "Copy token", Dock = DockStyle.Bottom, Height = 34 };
@@ -423,7 +474,7 @@ public sealed class MainForm : Form
         {
             if (_bridge is not null) Clipboard.SetText(_bridge.Token);
         };
-        var copyAddr = new Button { Text = "Copy Tailscale address", Dock = DockStyle.Bottom, Height = 34 };
+        var copyAddr = new Button { Text = "Copy localhost address", Dock = DockStyle.Bottom, Height = 34 };
         copyAddr.Click += (_, _) =>
         {
             var ts = addresses.FirstOrDefault(a => !a.Contains("127.0.0.1"));

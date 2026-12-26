@@ -28,7 +28,14 @@ namespace MuseDesktop;
 public sealed class BridgeServer : IDisposable
 {
     public const int Port = 8765;
-    private const long MaxBodyBytes = 64 * 1024 * 1024;
+    // P0 (UNBUILT/UNTESTED): authenticated cap only; unauthenticated bodies
+    // are never read at all (auth is checked from the headers first).
+    private const long MaxBodyBytes = 16 * 1024 * 1024;
+    private const long MaxLogBytes = 1024 * 1024;
+    private const int MaxConcurrentClients = 8;
+    private readonly SemaphoreSlim _clientSlots = new(MaxConcurrentClients, MaxConcurrentClients);
+    // Bridge data dir, set in the ctor; the file API must never touch it.
+    private static string? _protectedDir;
     private const long MaxReadFileBytes = 25 * 1024 * 1024;
 
     private readonly TcpListener _listener;
@@ -43,6 +50,8 @@ public sealed class BridgeServer : IDisposable
 
     public string Token { get; private set; }
     public volatile bool Paused;
+    // Command execution is a SEPARATE opt-in, default false (see settings).
+    public volatile bool ExecEnabled;
 
     // --- Auth diagnostics (v2.3.1) ---
     // When a call is rejected, the bridge records WHY in one of three
@@ -91,7 +100,7 @@ public sealed class BridgeServer : IDisposable
         LastAuthFailureAt = DateTimeOffset.Now.ToString("o");
         AuthFailureCount++;
         Log(req.Path, $"auth-fail {category} received_fp={LastAuthFailureReceivedFingerprint} " +
-                      $"expected_fp={ExpectedTokenFingerprint}");
+                      $"expected_fp={ExpectedTokenFingerprint}", req.Remote);
     }
     public bool Running { get; private set; }
     public string? LastError { get; private set; }
@@ -100,12 +109,62 @@ public sealed class BridgeServer : IDisposable
     {
         _dataDir = dataDir;
         Directory.CreateDirectory(dataDir);
+        _protectedDir = Path.GetFullPath(dataDir);
+        ExecEnabled = LoadSettings(dataDir).Exec;
         Token = LoadOrCreateToken();
-        _listener = new TcpListener(IPAddress.Any, Port);
+        // P0: loopback ONLY. Reach it via SSH/Tailscale tunnel to
+        // 127.0.0.1; it is never on the LAN, tailnet, or internet.
+        _listener = new TcpListener(IPAddress.Loopback, Port);
     }
 
     private string TokenPath => Path.Combine(_dataDir, "bridge-token.txt");
     private string LogPath => Path.Combine(_dataDir, "bridge-log.jsonl");
+
+    // ---------- Persisted opt-in settings (P0) ----------
+    // bridge-settings.txt: "enabled=true/false" and "exec=true/false".
+    // Missing/unreadable file = bridge OFF, exec OFF. No new dependencies.
+    public static (bool Enabled, bool Exec) LoadSettings(string dataDir)
+    {
+        bool enabled = false, exec = false;
+        try
+        {
+            foreach (var line in File.ReadAllLines(Path.Combine(dataDir, "bridge-settings.txt")))
+            {
+                var parts = line.Split('=', 2);
+                if (parts.Length != 2) continue;
+                bool value = parts[1].Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
+                if (parts[0].Trim() == "enabled") enabled = value;
+                else if (parts[0].Trim() == "exec") exec = value;
+            }
+        }
+        catch { /* defaults: everything off */ }
+        return (enabled, exec);
+    }
+
+    public static void SaveSettings(string dataDir, bool enabled, bool exec)
+    {
+        Directory.CreateDirectory(dataDir);
+        File.WriteAllText(Path.Combine(dataDir, "bridge-settings.txt"),
+            "enabled=" + (enabled ? "true" : "false") + "\n" +
+            "exec=" + (exec ? "true" : "false") + "\n");
+    }
+
+    public void SetExecEnabled(bool exec)
+    {
+        ExecEnabled = exec;
+        SaveSettings(_dataDir, LoadSettings(_dataDir).Enabled, exec);
+    }
+
+    // Constant-time token check: compare SHA-256 hashes so neither the
+    // value nor its length leaks through timing.
+    private bool IsAuthorized(Request req)
+    {
+        const string prefix = "Bearer ";
+        if (req.Auth is null || !req.Auth.StartsWith(prefix, StringComparison.Ordinal)) return false;
+        var received = SHA256.HashData(Encoding.UTF8.GetBytes(req.Auth[prefix.Length..]));
+        var expected = SHA256.HashData(Encoding.UTF8.GetBytes(Token));
+        return CryptographicOperations.FixedTimeEquals(received, expected);
+    }
 
     private string LoadOrCreateToken()
     {
@@ -114,7 +173,7 @@ public sealed class BridgeServer : IDisposable
             if (File.Exists(TokenPath))
             {
                 var existing = File.ReadAllText(TokenPath).Trim();
-                if (existing.Length >= 24)
+                if (existing.Length >= 32)
                 {
                     return existing;
                 }
@@ -162,7 +221,12 @@ public sealed class BridgeServer : IDisposable
             {
                 break;
             }
-            _ = Task.Run(() => HandleClient(client));
+            if (!_clientSlots.Wait(0)) { try { client.Dispose(); } catch { } continue; }
+            _ = Task.Run(() =>
+            {
+                try { HandleClient(client); }
+                finally { _clientSlots.Release(); }
+            });
         }
     }
 
@@ -174,6 +238,7 @@ public sealed class BridgeServer : IDisposable
         public string Path = "";
         public string? Body;
         public string? Auth;
+        public string Remote = "unknown";
         public JsonDocument? Json;
         public JsonElement Root => Json!.RootElement;
     }
@@ -187,6 +252,8 @@ public sealed class BridgeServer : IDisposable
                 client.ReceiveTimeout = 30000;
                 var stream = client.GetStream();
                 var req = ReadRequest(stream);
+                if (req is not null)
+                    req.Remote = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
                 if (req is null)
                 {
                     return;
@@ -202,7 +269,7 @@ public sealed class BridgeServer : IDisposable
         }
     }
 
-    private static Request? ReadRequest(NetworkStream stream)
+    private Request? ReadRequest(NetworkStream stream)
     {
         // Read headers byte by byte until CRLFCRLF (requests are tiny).
         var headerBytes = new List<byte>();
@@ -262,7 +329,12 @@ public sealed class BridgeServer : IDisposable
             }
         }
 
-        if (contentLength > 0)
+        // P0: authenticate from the headers BEFORE reading any body.
+        // Unauthenticated (and /health) requests get no body read at all,
+        // so a huge Content-Length cannot force a large allocation.
+        var pathOnly = req.Path.TrimEnd('/');
+        bool mayReadBody = pathOnly != "/health" && pathOnly.Length > 0 && IsAuthorized(req);
+        if (contentLength > 0 && mayReadBody)
         {
             if (contentLength > MaxBodyBytes)
             {
@@ -308,15 +380,27 @@ public sealed class BridgeServer : IDisposable
     private static string Err(string message) =>
         JsonSerializer.Serialize(new { ok = false, error = message });
 
-    private void Log(string path, string summary)
+    private void Log(string path, string summary, string remote = "unknown")
     {
         try
         {
             lock (_logLock)
             {
+                // Never log the token, even if an exception message has it.
+                if (Token.Length > 0) summary = summary.Replace(Token, "[redacted]");
+                if (path.Length > 200) path = path[..200];
+                if (summary.Length > 300) summary = summary[..300];
+                // Cap + rotate: one previous generation (bridge-log.jsonl.1).
+                var fi = new FileInfo(LogPath);
+                if (fi.Exists && fi.Length > MaxLogBytes)
+                {
+                    try { File.Delete(LogPath + ".1"); } catch { }
+                    File.Move(LogPath, LogPath + ".1");
+                }
                 var line = JsonSerializer.Serialize(new
                 {
                     t = DateTimeOffset.Now.ToString("o"),
+                    remote,
                     path,
                     summary,
                 });
@@ -349,7 +433,7 @@ public sealed class BridgeServer : IDisposable
             return (200, Ok(new { bridge = "muse", version = "2.3.1", running = Running, paused = Paused }));
         }
 
-        if (req.Auth != "Bearer " + Token)
+        if (!IsAuthorized(req))
         {
             RecordAuthFailure(req);
             return (401, Err("missing or wrong bridge token"));
@@ -359,20 +443,29 @@ public sealed class BridgeServer : IDisposable
             return (423, Err("bridge is paused on the laptop — resume it from the Muse tray icon"));
         }
 
+        // P0: command/script execution needs its own local opt-in.
+        string[] execPaths = { "/exec/run", "/exec/powershell", "/express/eval",
+                               "/resolve/python", "/resolve/queue-script" };
+        if (!ExecEnabled && execPaths.Contains(path))
+        {
+            Log(path, "403 exec disabled", req.Remote);
+            return (403, Err("command execution is off — the PC owner can enable it from the Muse tray icon"));
+        }
+
         try
         {
             var result = Route(req, path);
-            Log(path, "ok");
+            Log(path, "ok", req.Remote);
             return (200, Ok(result));
         }
         catch (BridgeException ex)
         {
-            Log(path, "error: " + ex.Message);
+            Log(path, "error: " + ex.Message, req.Remote);
             return (ex.Status, Err(ex.Message));
         }
         catch (Exception ex)
         {
-            Log(path, "error: " + ex.Message);
+            Log(path, "error: " + ex.Message, req.Remote);
             return (400, Err(ex.Message));
         }
     }
@@ -488,7 +581,38 @@ public sealed class BridgeServer : IDisposable
         return list.ToArray();
     }
 
-    internal static string RequirePath(Request req, string name = "path") => GetString(req, name);
+    internal static string RequirePath(Request req, string name = "path")
+    {
+        var path = GetString(req, name);
+        if (IsProtected(path))
+            throw new BridgeException("bridge data folder is off-limits to the file API", 403);
+        return path;
+    }
+
+    private static string FullOrRaw(string path)
+    {
+        try { return Path.GetFullPath(path); } catch { return path; }
+    }
+
+    private static bool IsProtected(string path)
+    {
+        if (_protectedDir is null) return false;
+        var full = FullOrRaw(path).TrimEnd('\\', '/');
+        var dir = _protectedDir.TrimEnd('\\', '/');
+        return full.Equals(dir, StringComparison.OrdinalIgnoreCase) ||
+               full.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Recursive ops must also refuse an ancestor of the bridge data dir
+    // (e.g. zipping %LocalAppData% would sweep the token up with it).
+    private static void RejectIfContainsProtected(string path)
+    {
+        if (_protectedDir is null) return;
+        var full = FullOrRaw(path).TrimEnd('\\', '/');
+        if (IsProtected(path) ||
+            _protectedDir.StartsWith(full + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new BridgeException("path contains the bridge data folder", 403);
+    }
 
     internal static void RequireConfirm(Request req, string what)
     {
@@ -540,7 +664,7 @@ public sealed class BridgeServer : IDisposable
             dotnet = Environment.Version.ToString(),
             port = Port,
             tailnetAddresses = tailnet,
-            bridgeAddresses = tailnet.Select(ip => $"http://{ip}:{Port}").ToArray(),
+            bridgeAddresses = new[] { $"http://127.0.0.1:{Port}" }, // loopback only; tailnet is for SSH/tunnel
             home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
             documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -603,12 +727,12 @@ public sealed class BridgeServer : IDisposable
             {
                 foreach (var entry in Directory.EnumerateFileSystemEntries(dir, pattern))
                 {
-                    results.Add(FileEntry(entry));
+                    if (!IsProtected(entry)) results.Add(FileEntry(entry));
                     if (results.Count >= max) break;
                 }
                 foreach (var sub in Directory.EnumerateDirectories(dir))
                 {
-                    pending.Push(sub);
+                    if (!IsProtected(sub)) pending.Push(sub);
                 }
             }
             catch { /* skip unreadable folders */ }
@@ -661,6 +785,7 @@ public sealed class BridgeServer : IDisposable
     {
         var from = RequirePath(req, "from");
         var to = RequirePath(req, "to");
+        RejectIfContainsProtected(from);
         var overwrite = GetBool(req, "overwrite");
         var destDir = Path.GetDirectoryName(to);
         if (!string.IsNullOrEmpty(destDir)) Directory.CreateDirectory(destDir);
@@ -703,6 +828,7 @@ public sealed class BridgeServer : IDisposable
     private object FilesTrash(Request req)
     {
         var path = RequirePath(req);
+        RejectIfContainsProtected(path);
         if (Directory.Exists(path))
         {
             FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
@@ -722,6 +848,7 @@ public sealed class BridgeServer : IDisposable
     {
         RequireConfirm(req, "permanent delete");
         var path = RequirePath(req);
+        RejectIfContainsProtected(path);
         if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
         else if (File.Exists(path)) File.Delete(path);
         else throw new BridgeException("not found: " + path);
@@ -732,6 +859,7 @@ public sealed class BridgeServer : IDisposable
     {
         var from = RequirePath(req, "from");
         var to = RequirePath(req, "to");
+        RejectIfContainsProtected(from);
         if (File.Exists(to) && !GetBool(req, "overwrite")) throw new BridgeException("zip already exists: " + to);
         if (File.Exists(to)) File.Delete(to);
         if (Directory.Exists(from)) ZipFile.CreateFromDirectory(from, to, CompressionLevel.Fastest, includeBaseDirectory: true);

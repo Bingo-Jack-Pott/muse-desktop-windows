@@ -37,6 +37,13 @@ Uninstallable=yes
 UninstallDisplayIcon={app}\Muse.exe
 LicenseFile=payload-license.txt
 
+; P0 UNTESTED: token/settings/logs never survive uninstall.
+[UninstallDelete]
+Type: files; Name: "{localappdata}\MuseDesktop\bridge-token.txt"
+Type: files; Name: "{localappdata}\MuseDesktop\bridge-settings.txt"
+Type: files; Name: "{localappdata}\MuseDesktop\bridge-log.jsonl"
+Type: files; Name: "{localappdata}\MuseDesktop\bridge-log.jsonl.1"
+
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
@@ -111,4 +118,19 @@ begin
     Result := 'The destination was changed. This review installer only uses the current user''s private review folder.'
   else if DirExists(FixedDestination) or FileExists(FixedDestination) then
     Result := 'The review destination already exists. Setup will not replace it. Use a clean test snapshot.';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  { P0 UNTESTED: profiles hold signed-in WebView2 sessions. Ask, default No
+    (MB_DEFBUTTON2); the token/settings/logs above are removed either way.
+    NOTE: MuseDesktop may be shared with another install of this app. }
+  if CurUninstallStep = usPostUninstall then
+    if DirExists(ExpandConstant('{localappdata}\MuseDesktop')) then
+      if MsgBox('Bridge token, settings and logs were removed.' + #13#10 +
+        'Also delete saved sign-ins and app data in:' + #13#10 +
+        ExpandConstant('{localappdata}\MuseDesktop') + #13#10 +
+        'Say No if another copy of this app still uses it.',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+        DelTree(ExpandConstant('{localappdata}\MuseDesktop'), True, True, True);
 end;

@@ -108,3 +108,12 @@ SETUP.md             step-by-step bridge setup
 ## License
 
 MIT — see [LICENSE](LICENSE). Use it, fork it, improve it. If you build something cool with it, a shout-out to Shepard Bros Films is appreciated but not required.
+
+## P0 security changes (2026-12-19) — UNBUILT / UNTESTED, read first
+
+Where this conflicts with the older text above, this is the intended behavior — but it has **not been compiled or tested**, the app is **unofficial (not Meta), unsigned**, and Windows 10 is untested. Prefer Meta's official Muse Windows app unless you specifically need this bridge and understand it.
+
+- The bridge is **off by default** (tray → Enable bridge, with a warning), listens on **127.0.0.1 only** — no LAN/tailnet/internet listener, no firewall allow needed for the bridge; reach it by SSH/Tailscale tunnel to localhost. Never port-forward 8765, and do not treat SmartScreen bypasses as routine.
+- **Command execution/PowerShell/Express eval are off by default** and need a separate tray opt-in. Files/screen/UI control remain powerful for anyone with the token.
+- The token is not shown in full in the UI, can be rotated from the tray, and uninstall removes token/settings/logs (asking about saved sign-ins) in the review installer kits.
+- Older claims above about the bridge starting with the app, Tailscale addresses, .NET 8/ARM64 prebuilts, and "stays idle" are stale for this branch (net10.0-windows, win-x64 in the csproj) and need a full docs pass after a real build/test.
