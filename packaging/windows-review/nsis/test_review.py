@@ -1,5 +1,5 @@
 """No real app. Synthetic compiler input, discarded after test. Never run output."""
-import hashlib, json, pathlib, tempfile, unittest
+import hashlib, json, pathlib, sys, tempfile, unittest
 from build_review import REQUIRED, inspect, build
 
 class Tests(unittest.TestCase):
@@ -31,6 +31,15 @@ class Tests(unittest.TestCase):
         pe = int.from_bytes(data[60:64],'little')
         self.assertEqual(data[pe:pe+4],b'PE\0\0')
         print('NSIS synthetic compile only: PE header OK,',len(data),'bytes. No app. Not executed.')
+
+    def test_valid_inventory_hashes(self):
+        self.assertTrue(REQUIRED <= self.reviewed.keys())
+        self.assertEqual(self.reviewed['Muse.dll'], hashlib.sha256((self.tree/'Muse.dll').read_bytes()).hexdigest())
+
+    def test_reject_empty_payload_file(self):
+        (self.tree/'Muse.dll').write_bytes(b'')
+        with self.assertRaisesRegex(ValueError, 'unexpected file type or empty file'):
+            inspect(self.tree)
 
     def test_reject_arm64(self):
         path = self.tree/'Muse.exe'
@@ -77,4 +86,14 @@ class Tests(unittest.TestCase):
         self.assertRaises(ValueError,inspect,self.tree)
 
 if __name__=='__main__':
+    if sys.argv[1:] == ['--unit-only']:
+        # CI builds the app but does not need NSIS to verify the packaging guards.
+        # The existing synthetic compiler test remains a separate release gate.
+        print('Unit checks only; synthetic NSIS compile requires the release test command.', flush=True)
+        names = [name for name in unittest.defaultTestLoader.getTestCaseNames(Tests)
+                 if name != 'test_compile_fixture']
+        result = unittest.TextTestRunner(verbosity=2).run(
+            unittest.TestSuite(Tests(name) for name in names))
+        # Refuse an empty or all-skipped suite; one symlink test may skip on Windows.
+        sys.exit(0 if result.wasSuccessful() and result.testsRun - len(result.skipped) > 0 else 1)
     unittest.main(verbosity=2)

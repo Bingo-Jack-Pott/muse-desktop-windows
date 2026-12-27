@@ -1,11 +1,12 @@
-# Action versions are major-pinned here; pin to full SHAs via Renovate
-# pinDigests before merge. Do not invent SHAs. AppVeyor stays disabled:
-# appveyor.yml is backup config only and is not enabled by this workflow.
+# Node.js 24-compatible action release refs pinned to verified commit SHAs.
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,17 +22,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: "10.0.x"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
 
@@ -53,19 +54,20 @@ jobs:
           "$hash  Muse.exe" | Set-Content -Path checksums.txt -Encoding ascii
           Get-Content checksums.txt
 
-      - name: Run Pester tests
+      - name: Run installer packaging unit tests (no app or installer executed)
         shell: pwsh
         run: |
-          if (-not (Test-Path tests)) { throw 'No tests yet — CI must not pass empty' }
-          Invoke-Pester -Path tests -CI
+          python packaging/windows-review/nsis/test_review.py --unit-only 2>&1 | Tee-Object -FilePath test.log
+          if ($LASTEXITCODE -ne 0) { throw "Packaging unit tests failed with exit code $LASTEXITCODE" }
 
       - name: Upload build log and checksums
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ci-logs
           path: |
             build.log
             checksums.txt
+            test.log
           if-no-files-found: warn
           retention-days: 14

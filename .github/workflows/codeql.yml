@@ -1,5 +1,4 @@
-# Action versions are major-pinned here; pin to full SHAs via Renovate
-# pinDigests before merge. Do not invent SHAs. AppVeyor stays disabled.
+# Node.js 24-compatible action release refs pinned to verified commit SHAs.
 name: CodeQL
 
 on:
@@ -34,19 +33,19 @@ jobs:
             build-mode: none
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
       - name: Set up .NET
         if: matrix.language == 'csharp'
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: "10.0.x"
 
       - name: Set up Python
         if: matrix.language == 'csharp'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
 
@@ -55,7 +54,7 @@ jobs:
         run: python tools/materialize_icon.py
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -65,6 +64,6 @@ jobs:
         run: dotnet build MuseDesktop.csproj -c Release
 
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           category: "/language:${{ matrix.language }}"
