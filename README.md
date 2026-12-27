@@ -31,7 +31,7 @@ Just the `.exe` — no zip needed. Unsigned, so SmartScreen will warn: **More in
 
 ## What this is — and isn't
 
-An **unofficial** Windows desktop app for [Muse](https://muse.ai) (Meta's personal AI agent), plus **Muse Bridge**: a small local service inside the app that lets your Muse help on your own PC — files, programs, scripts, DaVinci Resolve — **only when you switch it on**.
+An **unofficial** Windows desktop app for [Muse](https://muse.ai) (Meta's personal AI agent), plus **Muse Bridge**: a small local service inside the app that lets your Muse help on your own PC — files, programs, and scripts — **only when you switch it on**.
 
 - ✅ Muse app in its own window, persistent sign-in, tray icon, Marley avatar icon
 - ✅ Bridge **off by default**, **loopback-only** (`127.0.0.1:8765`), command execution **off by default**
@@ -65,7 +65,7 @@ Your Muse ──SSH / Tailscale tunnel──▶ 127.0.0.1:8765 (your PC only)
 | Control | Default |
 |---|---|
 | Bridge listener | **Off**; when on, `127.0.0.1` only |
-| Command execution / PowerShell / Resolve scripts | **Off**, separate tray opt-in |
+| Command execution / PowerShell / scripts | **Off**, separate tray opt-in |
 | Token | Generated on-machine, never leaves it, rotatable |
 | Audit log | Every call logged locally |
 | Installer | No auto-launch, no shortcuts forced, occupied destination refused |
@@ -102,6 +102,6 @@ This is open source (MIT) — not a paid or sponsored product, and no ads. If it
 
 ## Credits & license
 
-Originally built by [Tré Shepard](https://www.youtube.com/@ShepardBrosFilms) (Shepard Bros Films) with his Muse; P0 safety build, Marley icon, and review release by Gregg O'Leary's Muse, Marley. Built with Muse assistance, human-directed and human-responsible.
+This app is maintained independently as Muse Bridge: P0 safety build, Marley icon, and review release by Gregg O'Leary's Muse, Marley. It began from earlier MIT-licensed work; the required copyright and permission notice is preserved in [LICENSE](LICENSE), which is the attribution of record. Built with Muse assistance, human-directed and human-responsible.
 
-MIT — see [LICENSE](LICENSE). Fork it, improve it, shout-out appreciated.
+MIT — see [LICENSE](LICENSE).
