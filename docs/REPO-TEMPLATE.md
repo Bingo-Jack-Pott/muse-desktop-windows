@@ -4,9 +4,9 @@ Reuse for every repo we maintain. Whoever maintains our repos updates this file 
 
 ## Checklist
 
-- [ ] **Art up top:** centered icon/logo (`<div align="center">`, width 120–180), one-line tagline in bold
+- [ ] **Name HUGE first:** `# PRODUCT NAME` H1 at very top, before art — obvious things must not go invisible. Then centered icon/logo (width ~120), one-line tagline in bold
 - [ ] **Badges row:** latest release · CI · CodeQL · license · platform · unofficial/status if applicable
-- [ ] **Download link prominent:** H2 `⬇️ [Download <asset>](<direct asset URL>)` directly under badges — direct asset, not just Releases page; plus most-recent release tag/date + All releases link
+- [ ] **Download HUGE + blue:** H1 `# ⬇️ [DOWNLOAD THE .EXE](<direct asset URL>)` (or .APK/.ZIP as applicable) directly under badges, filename as H2 link under it — direct asset, not just Releases page; plus most-recent release tag/date + All releases link
 - [ ] **Hash next to download:** SHA-256 of the asset, size, unsigned/SmartScreen warning if applicable
 - [ ] **What it is / isn't:** ✅/❌ list, affiliation disclaimer, who it's not for
 - [ ] **Install in ≤4 steps**, known installer quirks stated (occupied destination, no auto-launch…)
@@ -22,7 +22,9 @@ Reuse for every repo we maintain. Whoever maintains our repos updates this file 
 ## Download block (copy-paste)
 
 ```markdown
-## ⬇️ [Download <ASSET>](https://github.com/<OWNER>/<REPO>/releases/download/<TAG>/<ASSET>)
+# ⬇️ [DOWNLOAD THE .EXE](https://github.com/<OWNER>/<REPO>/releases/download/<TAG>/<ASSET>)
+
+## [<ASSET>](https://github.com/<OWNER>/<REPO>/releases/download/<TAG>/<ASSET>)
 
 **Most recent release: [<TAG>](https://github.com/<OWNER>/<REPO>/releases/tag/<TAG>)** (<date>) · [All releases](https://github.com/<OWNER>/<REPO>/releases)
 

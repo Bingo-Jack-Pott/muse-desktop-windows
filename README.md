@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="icon-preview.png" alt="Marley — Muse Bridge icon" width="160">
+# MUSE BRIDGE
 
-# Muse Bridge for Windows
+## for Windows
+
+<img src="icon-preview.png" alt="Marley — Muse Bridge icon" width="120">
 
 **Your Muse's hands on your own PC — only when you turn them on.**
 
@@ -13,7 +15,9 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078d4.svg)](#system-requirements)
 [![Unofficial](https://img.shields.io/badge/unofficial-not%20Meta-orange.svg)](#what-this-is--and-isnt)
 
-## ⬇️ [Download Muse-Setup-x64-REVIEW.exe](https://github.com/Bingo-Jack-Pott/muse-desktop-windows/releases/download/v0.1.0-review/Muse-Setup-x64-REVIEW.exe)
+# ⬇️ [DOWNLOAD THE .EXE](https://github.com/Bingo-Jack-Pott/muse-desktop-windows/releases/download/v0.1.0-review/Muse-Setup-x64-REVIEW.exe)
+
+## [Muse-Setup-x64-REVIEW.exe](https://github.com/Bingo-Jack-Pott/muse-desktop-windows/releases/download/v0.1.0-review/Muse-Setup-x64-REVIEW.exe)
 
 **Most recent release: [v0.1.0-review](https://github.com/Bingo-Jack-Pott/muse-desktop-windows/releases/tag/v0.1.0-review)** (prerelease, Dec 26, 2026) · [All releases](https://github.com/Bingo-Jack-Pott/muse-desktop-windows/releases)
 
