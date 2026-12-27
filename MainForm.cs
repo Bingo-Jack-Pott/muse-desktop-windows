@@ -9,8 +9,8 @@ using Microsoft.Web.WebView2.WinForms;
 namespace MuseDesktop;
 
 /// <summary>
-/// A single window that hosts muse.ai, the same approach as the official
-/// Mac app (the web app inside a native window). Login cookies persist in
+/// A single window that hosts muse.ai (the web app inside a native
+/// window). Login cookies persist in
 /// the user's LocalAppData so sign-in survives restarts.
 /// </summary>
 public sealed class MainForm : Form
@@ -52,25 +52,22 @@ public sealed class MainForm : Form
         FormClosing += OnClosing;
     }
 
-    // ---------- Navigation (v2.3, Opera GX style) ----------
+    // ---------- Navigation sidebar ----------
     // Following a link used to strand the user on the target page with no way
-    // back to chat short of restarting the app. The GX-style sidebar +
+    // back to chat short of restarting the app. The sidebar +
     // Alt+Left / Alt+Right fix that.
 
     private void BuildNavBar()
     {
-        // v2.3 — Opera GX style: the horizontal bar is gone.
-        // GX's signature is a slim LEFT SIDEBAR of icon buttons on
-        // near-black, neon-red accents, angular chamfered buttons
-        // (GxButton), plus a dark top strip with an omnibox-style
-        // address pill. Icons are Segoe MDL2 Assets glyphs, which
-        // Windows renders at exact size.
+        // Slim left sidebar of icon buttons on near-black with a blue
+        // accent, plus a dark top strip with an address pill. Icons are
+        // Segoe MDL2 Assets glyphs, which Windows renders at exact size.
         var iconFont = new Font("Segoe MDL2 Assets", 15f);
         var tips = new ToolTip();
 
-        GxButton SideButton(string glyph, string tip, Action onClick)
+        NavButton SideButton(string glyph, string tip, Action onClick)
         {
-            var btn = new GxButton
+            var btn = new NavButton
             {
                 Text = glyph,
                 Size = new Size(46, 46),
@@ -92,7 +89,7 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Right,
             Width = 2,
-            BackColor = GxButton.GxRed,
+            BackColor = NavButton.Accent,
         };
         sidebar.Controls.Add(accent);
 
@@ -138,8 +135,8 @@ public sealed class MainForm : Form
             Text = "MUSE",
             Location = new Point(14, 13),
             AutoSize = true,
-            ForeColor = GxButton.GxRed,
-            Font = new Font("Segoe UI", 11f, FontStyle.Bold | FontStyle.Italic),
+            ForeColor = NavButton.Accent,
+            Font = new Font("Segoe UI", 11f, FontStyle.Bold),
         };
         topBar.Controls.Add(wordmark);
 
@@ -154,7 +151,7 @@ public sealed class MainForm : Form
         {
             using var pen = new Pen(Color.FromArgb(58, 58, 84));
             e.Graphics.DrawRectangle(pen, 0, 0, pill.Width - 1, pill.Height - 1);
-            using var accentBrush = new SolidBrush(GxButton.GxRed);
+            using var accentBrush = new SolidBrush(NavButton.Accent);
             e.Graphics.FillRectangle(accentBrush, 0, 0, 3, pill.Height);
         };
         _urlLabel = new Label
@@ -175,7 +172,7 @@ public sealed class MainForm : Form
         };
 
         // Dock order matters: add the top strip first, then the sidebar,
-        // so the sidebar claims the full-height left edge (GX layout)
+        // so the sidebar claims the full-height left edge
         // and the strip fills the top of what remains.
         Controls.Add(topBar);
         Controls.Add(sidebar);
@@ -265,7 +262,7 @@ public sealed class MainForm : Form
         }
     }
 
-    // ---------- Muse Bridge (v2) ----------
+    // ---------- Muse Bridge ----------
 
     private void StartBridge()
     {
@@ -323,8 +320,8 @@ public sealed class MainForm : Form
         {
             var answer = MessageBox.Show(this,
                 "Allow command execution through the bridge?\n\n" +
-                "This lets a token holder run any program, PowerShell, " +
-                "and scripts in DaVinci Resolve as you. " +
+                "This lets a token holder run any program and " +
+                "PowerShell scripts as you. " +
                 "Leave this OFF unless you need it right now.",
                 "Enable command execution?", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
