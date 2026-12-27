@@ -1,0 +1,71 @@
+# Action versions are major-pinned here; pin to full SHAs via Renovate
+# pinDigests before merge. Do not invent SHAs. AppVeyor stays disabled:
+# appveyor.yml is backup config only and is not enabled by this workflow.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "true"
+
+jobs:
+  build:
+    name: Windows build and tests
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Materialize icon
+        run: python tools/materialize_icon.py
+
+      - name: Build (Release, no install)
+        shell: pwsh
+        run: |
+          dotnet build MuseDesktop.csproj -c Release 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE" }
+
+      - name: Write SHA256 checksums
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path bin\Release -Recurse -Filter Muse.exe -File | Select-Object -First 1
+          if (-not $exe) { throw 'Muse.exe not found under bin\Release after build' }
+          $hash = (Get-FileHash -Path $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Muse.exe" | Set-Content -Path checksums.txt -Encoding ascii
+          Get-Content checksums.txt
+
+      - name: Run Pester tests
+        shell: pwsh
+        run: |
+          if (-not (Test-Path tests)) { throw 'No tests yet — CI must not pass empty' }
+          Invoke-Pester -Path tests -CI
+
+      - name: Upload build log and checksums
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-logs
+          path: |
+            build.log
+            checksums.txt
+          if-no-files-found: warn
+          retention-days: 14
