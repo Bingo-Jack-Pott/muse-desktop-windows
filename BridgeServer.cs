@@ -21,7 +21,7 @@ namespace MuseDesktop;
 /// <summary>
 /// Muse Bridge: a small authenticated HTTP/JSON API served by the app
 /// itself, so Muse (over your private Tailscale network) can manage
-/// files, run programs, drive Resolve on this PC.
+/// files and run programs on this PC.
 /// See BRIDGE.md for the design. Raw TcpListener instead of HttpListener
 /// so no admin URL reservation is needed.
 /// </summary>
@@ -53,7 +53,7 @@ public sealed class BridgeServer : IDisposable
     // Command execution is a SEPARATE opt-in, default false (see settings).
     public volatile bool ExecEnabled;
 
-    // --- Auth diagnostics (v2.3.1) ---
+    // --- Auth diagnostics ---
     // When a call is rejected, the bridge records WHY in one of three
     // categories plus short SHA-256 fingerprints — never the values
     // themselves. This settles whether a rejection is the credential
@@ -430,7 +430,7 @@ public sealed class BridgeServer : IDisposable
 
         if (path == "/health")
         {
-            return (200, Ok(new { bridge = "muse", version = "2.3.1", running = Running, paused = Paused }));
+            return (200, Ok(new { bridge = "muse", version = "0.1.0", running = Running, paused = Paused }));
         }
 
         if (!IsAuthorized(req))
@@ -440,12 +440,11 @@ public sealed class BridgeServer : IDisposable
         }
         if (Paused)
         {
-            return (423, Err("bridge is paused on the laptop — resume it from the Muse tray icon"));
+            return (423, Err("bridge is paused on this PC — resume it from the Muse tray icon"));
         }
 
         // P0: command/script execution needs its own local opt-in.
-        string[] execPaths = { "/exec/run", "/exec/powershell",
-                               "/resolve/python", "/resolve/queue-script" };
+        string[] execPaths = { "/exec/run", "/exec/powershell" };
         if (!ExecEnabled && execPaths.Contains(path))
         {
             Log(path, "403 exec disabled", req.Remote);
@@ -516,13 +515,11 @@ public sealed class BridgeServer : IDisposable
             "/ui/set-text" => UiSetText(req),
             "/ui/type" => UiType(req),
             "/ui/key" => UiKey(req),
-            // resolve (other files)
-            _ => BridgeApps.Route(this, req, path)
-                ?? throw new BridgeException("unknown endpoint: " + path, 404),
+            _ => throw new BridgeException("unknown endpoint: " + path, 404),
         };
     }
 
-    // ---------- JSON helpers (shared with BridgeApps) ----------
+    // ---------- JSON helpers ----------
 
     internal static string GetString(Request req, string name, bool required = true)
     {
@@ -670,7 +667,6 @@ public sealed class BridgeServer : IDisposable
             documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
             drives,
-            resolve = BridgeApps.ResolveDetect(),
         };
     }
 
