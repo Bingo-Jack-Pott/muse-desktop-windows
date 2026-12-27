@@ -31,7 +31,7 @@ Just the `.exe` — no zip needed. Unsigned, so SmartScreen will warn: **More in
 
 ## What this is — and isn't
 
-An **unofficial** Windows desktop app for [Muse](https://muse.ai) (Meta's personal AI agent), plus **Muse Bridge**: a small local service inside the app that lets your Muse help on your own PC — files, programs, scripts, DaVinci Resolve, Adobe Express — **only when you switch it on**.
+An **unofficial** Windows desktop app for [Muse](https://muse.ai) (Meta's personal AI agent), plus **Muse Bridge**: a small local service inside the app that lets your Muse help on your own PC — files, programs, scripts, DaVinci Resolve — **only when you switch it on**.
 
 - ✅ Muse app in its own window, persistent sign-in, tray icon, Marley avatar icon
 - ✅ Bridge **off by default**, **loopback-only** (`127.0.0.1:8765`), command execution **off by default**
@@ -65,7 +65,7 @@ Your Muse ──SSH / Tailscale tunnel──▶ 127.0.0.1:8765 (your PC only)
 | Control | Default |
 |---|---|
 | Bridge listener | **Off**; when on, `127.0.0.1` only |
-| Command execution / PowerShell / Express eval | **Off**, separate tray opt-in |
+| Command execution / PowerShell / Resolve scripts | **Off**, separate tray opt-in |
 | Token | Generated on-machine, never leaves it, rotatable |
 | Audit log | Every call logged locally |
 | Installer | No auto-launch, no shortcuts forced, occupied destination refused |
@@ -95,6 +95,10 @@ Single .NET WinForms app, no third-party dependencies beyond WebView2. CI + Code
 - [SETUP.md](SETUP.md) — step-by-step bridge setup
 - [BRIDGE.md](BRIDGE.md) — design + endpoint reference
 - [docs/REPO-TEMPLATE.md](docs/REPO-TEMPLATE.md) — maintainer template for dressing up our repos
+
+## Support / leave a tip
+
+This is open source (MIT) — not a paid or sponsored product, and no ads. If it saves you time, a tip is welcome and appreciated, never required. GitHub Sponsors isn't enabled on the account yet, so there's no tip link to click today; when it is, it'll appear here and in the repo's Sponsor button. Until then, a star, a fork, or a good bug report helps just as much.
 
 ## Credits & license
 

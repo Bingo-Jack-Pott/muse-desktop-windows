@@ -21,7 +21,7 @@ namespace MuseDesktop;
 /// <summary>
 /// Muse Bridge: a small authenticated HTTP/JSON API served by the app
 /// itself, so Muse (over your private Tailscale network) can manage
-/// files, run programs, drive Resolve and Adobe Express on this PC.
+/// files, run programs, drive Resolve on this PC.
 /// See BRIDGE.md for the design. Raw TcpListener instead of HttpListener
 /// so no admin URL reservation is needed.
 /// </summary>
@@ -444,7 +444,7 @@ public sealed class BridgeServer : IDisposable
         }
 
         // P0: command/script execution needs its own local opt-in.
-        string[] execPaths = { "/exec/run", "/exec/powershell", "/express/eval",
+        string[] execPaths = { "/exec/run", "/exec/powershell",
                                "/resolve/python", "/resolve/queue-script" };
         if (!ExecEnabled && execPaths.Contains(path))
         {
@@ -516,7 +516,7 @@ public sealed class BridgeServer : IDisposable
             "/ui/set-text" => UiSetText(req),
             "/ui/type" => UiType(req),
             "/ui/key" => UiKey(req),
-            // resolve + express (other files)
+            // resolve (other files)
             _ => BridgeApps.Route(this, req, path)
                 ?? throw new BridgeException("unknown endpoint: " + path, 404),
         };
@@ -671,7 +671,6 @@ public sealed class BridgeServer : IDisposable
             downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
             drives,
             resolve = BridgeApps.ResolveDetect(),
-            express = BridgeApps.ExpressDetect(),
         };
     }
 

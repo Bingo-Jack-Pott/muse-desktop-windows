@@ -12,6 +12,8 @@ Reuse for every repo we maintain. Whoever maintains our repos updates this file 
 - [ ] **Install in ≤4 steps**, known installer quirks stated (occupied destination, no auto-launch…)
 - [ ] **Safety model table:** defaults first (off/loopback/opt-in), known limits honestly (unsigned, plaintext token, untested OS)
 - [ ] **Requirements, build-from-source, docs links, credits, license**
+- [ ] **Support / tip section:** open source, not paid/sponsored, no ads; tip welcome never required. Add `.github/FUNDING.yml` + Sponsor link ONLY after verifying GitHub Sponsors is enabled on the account — until then an honest placeholder, never a fake/dead tip link
+- [ ] **No sponsored-product clutter:** don't feature third-party products in README/UI unless they're a real, maintained feature Gregg approved
 - [ ] **Topics (tags):** set in repo About ⚙️ — e.g. `windows`, `desktop-app`, `ai-agent`, `bridge`, `dotnet`, `winforms`, `tailscale`, `local-first`
 - [ ] **About description + website** filled in repo sidebar
 - [ ] **Labels:** `bug`, `enhancement`, `security`, `docs`, `ci`, `release`, `blocked`, `good first issue` (Settings → Labels; connector has no label-create — UI or `gh label create`)
