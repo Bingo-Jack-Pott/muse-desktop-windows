@@ -54,11 +54,27 @@ jobs:
           "$hash  Muse.exe" | Set-Content -Path checksums.txt -Encoding ascii
           Get-Content checksums.txt
 
-      - name: Run installer packaging unit tests (no app or installer executed)
+      - name: Set up NSIS (pinned, synthetic fixture only)
+        uses: nsis-dev/setup-nsis@99783963764acafc24a5e3335ddfce26d03c20a2 # v1.2.1
+        with:
+          version: "3.13"
+
+      - name: Verify pinned NSIS compiler
         shell: pwsh
         run: |
-          python packaging/windows-review/nsis/test_review.py --unit-only 2>&1 | Tee-Object -FilePath test.log
-          if ($LASTEXITCODE -ne 0) { throw "Packaging unit tests failed with exit code $LASTEXITCODE" }
+          $compiler = Join-Path $env:NSISDIR 'makensis.exe'
+          $resolved = (Get-Command makensis.exe -CommandType Application | Select-Object -First 1).Source
+          if ([IO.Path]::GetFullPath($resolved) -ne [IO.Path]::GetFullPath($compiler)) { throw 'Unexpected NSIS compiler on PATH' }
+          $version = (& $compiler /VERSION | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^v?3\.13$') { throw 'Expected NSIS 3.13' }
+          "Pinned makensis version: $version"
+
+      - name: Run all packaging tests (synthetic compiler fixture, no app or installer executed)
+        shell: pwsh
+        run: |
+          python -u packaging/windows-review/nsis/test_review.py 2>&1 | Tee-Object -FilePath test.log
+          if ($LASTEXITCODE -ne 0) { throw "Packaging tests failed with exit code $LASTEXITCODE" }
+          if (-not (Select-String -Path test.log -SimpleMatch 'NSIS synthetic compile only: PE header OK' -Quiet)) { throw 'Required synthetic compiler fixture did not complete' }
 
       - name: Upload build log and checksums
         if: always()
