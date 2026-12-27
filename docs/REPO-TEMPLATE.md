@@ -14,6 +14,7 @@ Reuse for every repo we maintain. Whoever maintains our repos updates this file 
 - [ ] **Requirements, build-from-source, docs links, credits, license**
 - [ ] **Support / tip section:** open source, not paid/sponsored, no ads; tip welcome never required. Add `.github/FUNDING.yml` + Sponsor link ONLY after verifying GitHub Sponsors is enabled on the account — until then an honest placeholder, never a fake/dead tip link
 - [ ] **No sponsored-product clutter:** don't feature third-party products in README/UI unless they're a real, maintained feature Gregg approved
+- [ ] **Minimize fork footprint:** a fork that is no longer the same app carries no upstream branding, channel links, or unused upstream features/code/assets/docs. Keep only what the licence requires — the copyright/permission notice in `LICENSE` is the attribution of record; README credits stay one neutral line pointing there. Grep for upstream names/products/links before claiming done
 - [ ] **Topics (tags):** set in repo About ⚙️ — e.g. `windows`, `desktop-app`, `ai-agent`, `bridge`, `dotnet`, `winforms`, `tailscale`, `local-first`
 - [ ] **About description + website** filled in repo sidebar
 - [ ] **Labels:** `bug`, `enhancement`, `security`, `docs`, `ci`, `release`, `blocked`, `good first issue` (Settings → Labels; connector has no label-create — UI or `gh label create`)
