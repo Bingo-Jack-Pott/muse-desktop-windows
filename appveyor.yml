@@ -1,0 +1,10 @@
+# BACKUP ONLY if GitHub Actions workflows permission stays blocked. Gregg installs AppVeyor selected-repo only; do not enable by default.
+version: 1.0.{build}
+image: Visual Studio 2022
+environment: {DOTNET_CLI_TELEMETRY_OPTOUT: 1}
+build_script:
+  - ps: python tools/materialize_icon.py
+  - ps: dotnet build MuseDesktop.csproj -c Release
+test_script:
+  - ps: if (Test-Path tests) { Invoke-Pester tests } else { 'no tests yet' }
+artifacts: [{path: 'bin\Release\**\Muse.exe', name: Muse}]

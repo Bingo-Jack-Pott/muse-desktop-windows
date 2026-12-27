@@ -1,0 +1,89 @@
+# Node.js 24-compatible action release refs pinned to verified commit SHAs.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "true"
+
+jobs:
+  build:
+    name: Windows build and tests
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Materialize icon
+        run: python tools/materialize_icon.py
+
+      - name: Build (Release, no install)
+        shell: pwsh
+        run: |
+          dotnet build MuseDesktop.csproj -c Release 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE" }
+
+      - name: Write SHA256 checksums
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path bin\Release -Recurse -Filter Muse.exe -File | Select-Object -First 1
+          if (-not $exe) { throw 'Muse.exe not found under bin\Release after build' }
+          $hash = (Get-FileHash -Path $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Muse.exe" | Set-Content -Path checksums.txt -Encoding ascii
+          Get-Content checksums.txt
+
+      - name: Set up NSIS (pinned, synthetic fixture only)
+        uses: nsis-dev/setup-nsis@99783963764acafc24a5e3335ddfce26d03c20a2 # v1.2.1
+        with:
+          version: "3.13"
+
+      - name: Verify pinned NSIS compiler
+        shell: pwsh
+        run: |
+          $compiler = Join-Path $env:NSISDIR 'makensis.exe'
+          $resolved = (Get-Command makensis.exe -CommandType Application | Select-Object -First 1).Source
+          if ([IO.Path]::GetFullPath($resolved) -ne [IO.Path]::GetFullPath($compiler)) { throw 'Unexpected NSIS compiler on PATH' }
+          $version = (& $compiler /VERSION | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^v?3\.13$') { throw 'Expected NSIS 3.13' }
+          "Pinned makensis version: $version"
+
+      - name: Run all packaging tests (synthetic compiler fixture, no app or installer executed)
+        shell: pwsh
+        run: |
+          python -u packaging/windows-review/nsis/test_review.py 2>&1 | Tee-Object -FilePath test.log
+          if ($LASTEXITCODE -ne 0) { throw "Packaging tests failed with exit code $LASTEXITCODE" }
+          if (-not (Select-String -Path test.log -SimpleMatch 'NSIS synthetic compile only: PE header OK' -Quiet)) { throw 'Required synthetic compiler fixture did not complete' }
+
+      - name: Upload build log and checksums
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ci-logs
+          path: |
+            build.log
+            checksums.txt
+            test.log
+          if-no-files-found: warn
+          retention-days: 14
