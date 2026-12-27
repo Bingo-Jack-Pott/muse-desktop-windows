@@ -7,7 +7,7 @@
 #endif
 
 #define AppName "Muse Desktop (private review x64)"
-#define AppVersion "2.3.1"
+#define AppVersion "0.1.0"
 #define ReviewDir "{localappdata}\Programs\Muse Desktop Review x64"
 #define WebViewClient "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 

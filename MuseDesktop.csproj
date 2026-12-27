@@ -13,9 +13,9 @@
     <AssemblyName>Muse</AssemblyName>
     <RootNamespace>MuseDesktop</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>2.3.1</Version>
+    <Version>0.1.0</Version>
     <Product>Muse</Product>
-    <Description>Muse desktop app for Windows on ARM — muse.ai in its own window, plus the Muse Bridge for local files, Resolve and Adobe Express.</Description>
+    <Description>Muse Bridge for Windows x64 — muse.ai in its own window, plus a loopback-only bridge for local files and programs.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -29,11 +29,5 @@
     <Using Remove="System.Windows.Navigation" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="helpers\**\*">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-  </ItemGroup>
 
 </Project>

@@ -6,16 +6,14 @@ using System.Windows.Forms;
 namespace MuseDesktop;
 
 /// <summary>
-/// An Opera GX-flavoured button: near-black fill, chamfered corners
-/// (top-right and bottom-left cut, the GX angular signature), and a
-/// neon-red border that lights up on hover. Icons are Segoe MDL2
-/// Assets glyphs — the icon font Windows itself ships, so they render
-/// at exact size instead of the oversized/cropped symbol-font glyphs
-/// the v2.1/v2.2 bars suffered from.
+/// Sidebar icon button: near-black fill, chamfered corners, and a
+/// blue border that lights up on hover. Icons are Segoe MDL2 Assets
+/// glyphs — the icon font Windows itself ships, so they render at
+/// exact size.
 /// </summary>
-public sealed class GxButton : Button
+public sealed class NavButton : Button
 {
-    public static readonly Color GxRed = Color.FromArgb(250, 30, 78);
+    public static readonly Color Accent = Color.FromArgb(31, 111, 235);
     private static readonly Color FillNormal = Color.FromArgb(23, 23, 34);
     private static readonly Color FillHover = Color.FromArgb(42, 30, 44);
     private static readonly Color FillDisabled = Color.FromArgb(16, 16, 22);
@@ -25,7 +23,7 @@ public sealed class GxButton : Button
 
     private bool _hover;
 
-    public GxButton()
+    public NavButton()
     {
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
@@ -93,7 +91,7 @@ public sealed class GxButton : Button
             using var brush = new SolidBrush(fill);
             g.FillPath(brush, path);
 
-            var borderColor = !Enabled ? BorderNormal : _hover ? GxRed : BorderNormal;
+            var borderColor = !Enabled ? BorderNormal : _hover ? Accent : BorderNormal;
             using var pen = new Pen(borderColor, _hover && Enabled ? 1.6f : 1f);
             g.DrawPath(pen, path);
         }
